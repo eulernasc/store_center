@@ -9,11 +9,8 @@ await mkdir(resolve(publicDir,"brand"),{recursive:true});
 
 // A única fonte de identidade é a logo oficial fornecida pelo cliente.
 // O recorte dos ícones é do próprio arquivo, sem símbolos redesenhados.
-const original=await readFile(resolve(publicDir,"brand/store-center-logo-oficial.webp"));
-const cropped=await sharp(original)
-  .extract({left:144,top:37,width:478,height:447})
-  .resize(512,512,{fit:"contain",background:"#061735"})
-  .png().toBuffer();
+const original=await readFile(resolve(publicDir,"brand/techos-emblem.svg"));
+const cropped=await sharp(original).resize(512,512,{fit:"contain",background:"#061735"}).png().toBuffer();
 await sharp(cropped).webp({quality:91,effort:5}).toFile(resolve(publicDir,"brand/store-center-icon-oficial.webp"));
 
 const BLUE="#061735";
@@ -40,7 +37,7 @@ const shareSvg=[
  '<circle cx="1015" cy="220" r="350" fill="url(#g)"/>',
  '<path d="M620 0 1030 630M700 0 1110 630M0 600 550 0" stroke="#9edaff" stroke-opacity=".11" stroke-width="2"/>',
  '<path d="M628 100h480" stroke="#7dbff9" stroke-opacity=".33" stroke-width="2"/>',
- '<text x="636" y="181" fill="#77cbff" font-family="Arial,sans-serif" font-size="25" font-weight="700" letter-spacing="3">STORE CENTER</text>',
+ '<text x="636" y="181" fill="#77cbff" font-family="Arial,sans-serif" font-size="25" font-weight="700" letter-spacing="3">TECH’OS</text>',
  '<text x="634" y="271" fill="#ffffff" font-family="Arial,sans-serif" font-size="45" font-weight="700">Sua assistência,</text>',
  '<text x="634" y="326" fill="#ffffff" font-family="Arial,sans-serif" font-size="45" font-weight="700">mais organizada.</text>',
  '<text x="636" y="397" fill="#bddbf9" font-family="Arial,sans-serif" font-size="21">Ordens de serviço, clientes,</text>',
