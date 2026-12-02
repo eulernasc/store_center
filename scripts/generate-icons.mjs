@@ -7,8 +7,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const publicDir=resolve(root,"public");
 await mkdir(resolve(publicDir,"brand"),{recursive:true});
 
-// A única fonte de identidade é a logo oficial fornecida pelo cliente.
-// O recorte dos ícones é do próprio arquivo, sem símbolos redesenhados.
+// Identidade vetorial Tech’OS, aplicada em todos os tamanhos de ícone.
 const original=await readFile(resolve(publicDir,"brand/techos-emblem.svg"));
 const cropped=await sharp(original).resize(512,512,{fit:"contain",background:"#061735"}).png().toBuffer();
 await sharp(cropped).webp({quality:91,effort:5}).toFile(resolve(publicDir,"brand/store-center-icon-oficial.webp"));
@@ -22,11 +21,11 @@ async function icon(name,size,safeZone){
     .png({compressionLevel:9}).toFile(resolve(publicDir,name));
   console.log("Icone da logo oficial:",name,size+"x"+size);
 }
-await icon("favicon-sc-v5.png",64,.98);
-await icon("icon-sc-192-v5.png",192,.95);
-await icon("icon-sc-512-v5.png",512,.95);
-await icon("icon-sc-maskable-512-v5.png",512,.75);
-await icon("apple-touch-icon-sc-v5.png",180,.94);
+await icon("favicon-sc-v6.png",64,.98);
+await icon("icon-sc-192-v6.png",192,.95);
+await icon("icon-sc-512-v6.png",512,.95);
+await icon("icon-sc-maskable-512-v6.png",512,.75);
+await icon("apple-touch-icon-sc-v6.png",180,.94);
 
 // Arte de compartilhamento: a imagem original da Store Center aparece integralmente.
 const shareSvg=[
@@ -45,13 +44,13 @@ const shareSvg=[
  '<rect x="634" y="479" width="195" height="5" rx="2" fill="#31b7ff"/>',
  '</svg>'
 ].join("");
-const fullLogo=await sharp(original).resize(520,520,{fit:"contain"}).png().toBuffer();
+const fullLogo=await sharp(await readFile(resolve(publicDir,"brand/techos-logo.svg"))).resize(520,520,{fit:"contain"}).png().toBuffer();
 await sharp(Buffer.from(shareSvg))
   .composite([{input:fullLogo,left:44,top:53}])
   .flatten({background:"#061735"})
   .jpeg({quality:90,mozjpeg:true})
-  .toFile(resolve(publicDir,"og-store-center-v5.jpg"));
-console.log("Preview oficial WhatsApp: og-store-center-v5.jpg");
+  .toFile(resolve(publicDir,"og-techos-v6.jpg"));
+console.log("Preview oficial WhatsApp: og-techos-v6.jpg");
 
 // As artes distintas de cada aba continuam funcionando.
 await import("./generate-section-banners.mjs");
