@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Store Center | Gestão da Assistência",
-  "short_name": "Store Center",
-  "description": "Gestão da assistência técnica Store Center",
+  "name": "Tech’OS | Gestão da Assistência",
+  "short_name": "Tech’OS",
+  "description": "Gestão da assistência técnica Tech’OS",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",

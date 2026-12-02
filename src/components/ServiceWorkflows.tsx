@@ -15,7 +15,7 @@ function Signature({value,onChange}:{value:string;onChange:(a:string)=>void}) {
  return <div><canvas ref={ref} width={680} height={180} className={s.signaturePad} onPointerDown={e=>{drawing.current=true;prev.current=pos(e);e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{if(!drawing.current||!prev.current)return;const canvas=ref.current,ctx=canvas?.getContext("2d");if(!ctx||!canvas)return;const next=pos(e);ctx.beginPath();ctx.strokeStyle="#163a78";ctx.lineWidth=3;ctx.lineCap="round";ctx.moveTo(prev.current.x,prev.current.y);ctx.lineTo(next.x,next.y);ctx.stroke();prev.current=next}} onPointerUp={e=>{drawing.current=false;prev.current=null;onChange(ref.current?.toDataURL("image/png")||"")}} onPointerCancel={()=>{drawing.current=false}}/><div className={s.smallRow}><span>Assine usando o mouse ou o dedo na tela.</span><button type="button" className={s.ghost} onClick={()=>{const ctx=ref.current?.getContext("2d");ctx?.clearRect(0,0,680,180);onChange("")}}>Limpar assinatura</button></div></div>
 }
 function Shell({title,subtitle,children,onClose,footer}:{title:string;subtitle:string;children:React.ReactNode;onClose:()=>void;footer?:React.ReactNode}){
- return <div className={s.backdrop} onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><section className={s.sheet} role="dialog" aria-modal="true" aria-label={title}><header className={s.header}><div><div className={s.kicker}>STORE CENTER • ASSISTÊNCIA TÉCNICA</div><h2>{title}</h2><p>{subtitle}</p></div><button className={s.icon} aria-label="Fechar" type="button" onClick={onClose}><X size={23}/></button></header><div className={s.body}>{children}</div>{footer&&<footer className={s.footer}>{footer}</footer>}</section></div>
+ return <div className={s.backdrop} onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}><section className={s.sheet} role="dialog" aria-modal="true" aria-label={title}><header className={s.header}><div><div className={s.kicker}>TECH’OS • ASSISTÊNCIA TÉCNICA</div><h2>{title}</h2><p>{subtitle}</p></div><button className={s.icon} aria-label="Fechar" type="button" onClick={onClose}><X size={23}/></button></header><div className={s.body}>{children}</div>{footer&&<footer className={s.footer}>{footer}</footer>}</section></div>
 }
 const Input=({label,value,onChange,placeholder,type="text",required=false}:{label:string;value:string;onChange:(v:string)=>void;placeholder?:string;type?:string;required?:boolean})=><label className={s.field}><span>{label}{required&&<i>*</i>}</span><input type={type} value={value} placeholder={placeholder||label} onChange={e=>onChange(e.target.value)}/></label>;
 const Select=({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:string[]})=><label className={s.field}><span>{label}</span><select value={value} onChange={e=>onChange(e.target.value)}>{options.map(o=><option key={o}>{o}</option>)}</select></label>;
@@ -41,7 +41,7 @@ export function ClientDossier({client,orders,onSave,onClose}:{client:Client;orde
  <div className={s.section}><h3><History size={18}/> Histórico de atendimentos ({orders.length})</h3>{orders.length?orders.map(o=><div className={s.historyRow} key={o.id}><span className={s.bubble}><Smartphone size={17}/></span><div><strong>OS #{o.id} — {o.device}</strong><small>{o.service} · {o.status}</small></div><b>{money(o.price)}</b></div>):<p className={s.note}>Nenhuma OS cadastrada para este cliente.</p>}</div>
  </Shell>
 }
-export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,templates,checklistItems,paymentMethods}:{order:Order;onClose:()=>void;onSave:(changes:Partial<Order>)=>void;onReceive:(amount:number,method:string,adjustments?:{discount:number;fee:number;installments:number;date:string})=>void;products:{id:number;name:string;qty:number;cost:number}[];onUsePart:(productId:number,qty:number)=>void;templates:{open:string;ready:string};checklistItems:string[];paymentMethods:string[]}){
+export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,templates,checklistItems,paymentMethods,cardRates}:{cardRates?:Record<string,number>;order:Order;onClose:()=>void;onSave:(changes:Partial<Order>)=>void;onReceive:(amount:number,method:string,adjustments?:{discount:number;fee:number;processorFee?:number;installments:number;date:string})=>void;products:{id:number;name:string;qty:number;cost:number}[];onUsePart:(productId:number,qty:number)=>void;templates:{open:string;ready:string};checklistItems:string[];paymentMethods:string[]}){
  const [tab,setTab]=useState("Atendimento"),[draft,setDraft]=useState<Order>({...order,checklist:{...order.checklist},photos:[...(order.photos||[])],history:[...(order.history||[])]}),[uploading,setUploading]=useState(false),[msg,setMsg]=useState("");
  const [amount,setAmount]=useState(String(Math.max(0,order.price-(order.paidAmount||0)))),[paymentMethod,setPaymentMethod]=useState(order.plannedPaymentMethod||"Pix");
  const [receiptOpen,setReceiptOpen]=useState(false),[exitOpen,setExitOpen]=useState(false);
@@ -51,25 +51,26 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
  const [receiptError,setReceiptError]=useState("");
  const [exitChecks,setExitChecks]=useState<Record<string,string>>({...order.exitChecklist});
  const left=Math.max(0,draft.price-(draft.paidAmount||0));
- const discountRaw=Number(discount||0),feeRaw=Number(feePercent||0);
+ const discountRaw=Number(discount||0),rateKey=/d[eé]bito/i.test(paymentMethod)?"debito":installments,configuredRate=cardRates?.[rateKey],feeRaw=Number(feePercent||0);
  const discountAmount=Number.isFinite(discountRaw)&&discountRaw>=0?Math.min(left,discountPercent?left*discountRaw/100:discountRaw):0;
  const cardMethod=/cr[eé]dito|d[eé]bito|cart[aã]o/i.test(paymentMethod);
- const feeAmount=cardMethod&&passFee&&Number.isFinite(feeRaw)&&feeRaw>=0?(left-discountAmount)*feeRaw/100:0;
+ const feeAmount=cardMethod&&passFee&&Number.isFinite(feeRaw)&&feeRaw>=0?(feeRaw<100?Math.round(((left-discountAmount)/(1-feeRaw/100)-(left-discountAmount))*100)/100:0):0;
  const receiptTotal=Math.max(0,Math.round((left-discountAmount+feeAmount)*100)/100);
  const receiptNow=partial?Number(amount):receiptTotal;
+ useEffect(()=>{setFeePercent(String(configuredRate??""));},[paymentMethod,installments,configuredRate,receiptOpen]);
  const plannedMethodList=[...new Set(["Pix","Dinheiro","Cartão de débito","Cartão de crédito",...paymentMethods,order.plannedPaymentMethod||"Pix"])].filter(Boolean);
  const openReceipt=()=>{setReceiptError("");setDiscount("0");setFeePercent("0");setPassFee(false);setPartial(false);setInstallments("1");setPaymentMethod(draft.plannedPaymentMethod||"Pix");setAmount(String(left));setReceiptOpen(true)};
  const finishReceipt=()=>{
   if(draft.price!==order.price){setReceiptError("Salve as alterações do valor da OS antes de registrar o recebimento.");return}
   if(!receiptDate){setReceiptError("Informe a data do recebimento.");return}
   if(!Number.isFinite(discountRaw)||discountRaw<0||(discountPercent&&discountRaw>100)||discountAmount>=left){setReceiptError("Informe um desconto válido e menor que o saldo restante.");return}
-  if(!Number.isFinite(feeRaw)||feeRaw<0||feeRaw>30){setReceiptError("A taxa deve estar entre 0% e 30%.");return}
+  if(cardMethod&&(feePercent===""||!Number.isFinite(feeRaw)||feeRaw<0||feeRaw>=100)){setReceiptError("A taxa deve estar entre 0% e menos de 100%.");return}
   if(!Number.isFinite(receiptNow)||receiptNow<=0||receiptNow>receiptTotal+0.001){setReceiptError("O valor recebido deve ser positivo e não pode ultrapassar "+money(receiptTotal)+".");return}
   const payValue=Math.round(receiptNow*100)/100,parts=cardMethod&&/cr[eé]dito/i.test(paymentMethod)?Number(installments):1;
   if(!Number.isInteger(parts)||parts<1||parts>12){setReceiptError("Selecione um parcelamento válido.");return}
   const newPrice=Math.round((draft.price-discountAmount+feeAmount)*100)/100;
   const newPaidAmount=Math.round(((draft.paidAmount||0)+payValue)*100)/100;
-  onReceive(payValue,paymentMethod,{discount:discountAmount,fee:feeAmount,installments:parts,date:receiptDate});
+  onReceive(payValue,paymentMethod,{discount:discountAmount,fee:feeAmount,processorFee:cardMethod?Math.round(payValue*feeRaw)/100:0,installments:parts,date:receiptDate});
   setDraft(d=>({...d,price:newPrice,paidAmount:newPaidAmount,paid:newPaidAmount>=newPrice-0.001,
    history:[...(d.history||[]),{when:now(),message:"Recebimento de "+money(payValue)+" em "+paymentMethod+(parts>1?" ("+parts+"x)":"")+(discountAmount>0?" · Desconto "+money(discountAmount):"")+(feeAmount>0?" · Acréscimo "+money(feeAmount):"")}] }));
   setReceiptOpen(false);setReceiptError("");
@@ -123,7 +124,7 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
  
  {receiptOpen&&<div className={s.receiptOverlay} onMouseDown={e=>{if(e.currentTarget===e.target)setReceiptOpen(false)}}>
  <section className={s.receiptDialog} role="dialog" aria-modal="true" aria-label="Confirmar recebimento">
- <header className={s.receiptDialogHead}><span className={s.receiptHeaderIcon}><CreditCard size={22}/></span><div><small>STORE CENTER · RECEBIMENTOS</small><h3>Confirmar recebimento</h3><p>OS #{String(order.id).slice(-6)} · {draft.client} · {draft.device}</p></div><button type="button" className={s.icon} onClick={()=>setReceiptOpen(false)} aria-label="Fechar"><X size={20}/></button></header>
+ <header className={s.receiptDialogHead}><span className={s.receiptHeaderIcon}><CreditCard size={22}/></span><div><small>TECH’OS · RECEBIMENTOS</small><h3>Confirmar recebimento</h3><p>OS #{String(order.id).slice(-6)} · {draft.client} · {draft.device}</p></div><button type="button" className={s.icon} onClick={()=>setReceiptOpen(false)} aria-label="Fechar"><X size={20}/></button></header>
  <form className={s.receiptForm} onSubmit={e=>{e.preventDefault();finishReceipt()}}>
   <div className={s.receiptFormScroll}>
    <div className={s.receiptTotalLine}><span>Saldo original desta OS</span><strong>{money(left)}</strong></div>
@@ -136,10 +137,10 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
     <label className={s.receiptField}><span>Forma de pagamento</span><select value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value);setInstallments("1");setPassFee(false)}}>{plannedMethodList.map(m=><option key={m} value={m}>{m}</option>)}</select></label>
     {/cr[eé]dito/i.test(paymentMethod)&&<label className={s.receiptField}><span>Parcelas do cartão</span><select value={installments} onChange={e=>setInstallments(e.target.value)}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}x · {money(receiptTotal/n)} por parcela</option>)}</select></label>}
    </div>
-   {cardMethod&&<div className={s.receiptFeeBlock}><label className={s.receiptField}><span>Taxa da operadora (%)</span><input type="number" step="0.01" min="0" max="30" value={feePercent} onChange={e=>setFeePercent(e.target.value)}/></label><label className={s.receiptFeeToggle}><input type="checkbox" checked={passFee} onChange={e=>setPassFee(e.target.checked)}/> Repassar taxa ao cliente</label><p>Sem repasse, a taxa informada não altera o valor cobrado. Com repasse, entra no total da OS.</p></div>}
+   {cardMethod&&<div className={s.receiptFeeBlock}><label className={s.receiptField}><span>Taxa da operadora (%)</span><input type="number" step="0.01" min="0" max="99.99" value={feePercent} onChange={e=>setFeePercent(e.target.value)}/></label><label className={s.receiptFeeToggle}><input type="checkbox" checked={passFee} onChange={e=>setPassFee(e.target.checked)}/> Repassar taxa ao cliente</label><p>Com repasse, o valor bruto é calculado para cobrir a taxa descontada pela operadora. Sem repasse, a taxa reduz o valor líquido.</p></div>}
    <label className={s.receiptPartial}><input type="checkbox" checked={partial} onChange={e=>{setPartial(e.target.checked);setAmount(String(Math.min(left,receiptTotal)))}}/><span>Recebimento parcial (deixar saldo em aberto)</span></label>
    {partial&&<label className={s.receiptField}><span>Valor recebido agora (R$)</span><input type="number" min="0.01" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)}/></label>}
-   <div className={s.receiptSummaryBox}><div><span>Subtotal pendente</span><b>{money(left)}</b></div>{discountAmount>0&&<div><span>Desconto aplicado</span><b>- {money(discountAmount)}</b></div>}{feeAmount>0&&<div><span>Taxa repassada</span><b>+ {money(feeAmount)}</b></div>}<div className={s.receiptSummaryTotal}><span>Total a cobrar</span><strong>{money(receiptTotal)}</strong></div>{partial&&<div><span>Saldo após recebimento</span><b>{money(Math.max(0,receiptTotal-Number(amount||0)))}</b></div>}</div>
+   <div className={s.receiptSummaryBox}><div><span>Subtotal pendente</span><b>{money(left)}</b></div>{discountAmount>0&&<div><span>Desconto aplicado</span><b>- {money(discountAmount)}</b></div>}{feeAmount>0&&<div><span>Taxa repassada</span><b>+ {money(feeAmount)}</b></div>}{cardMethod&&<div><span>Taxa da operadora</span><b>{money(Math.round((partial?Number(amount||0):receiptTotal)*feeRaw)/100)}</b></div>}<div className={s.receiptSummaryTotal}><span>Total a cobrar</span><strong>{money(receiptTotal)}</strong></div>{partial&&<div><span>Saldo após recebimento</span><b>{money(Math.max(0,receiptTotal-Number(amount||0)))}</b></div>}</div>
    {receiptError&&<div className={s.receiptError} role="alert"><Info size={15}/>{receiptError}</div>}
   </div>
   <footer className={s.receiptDialogFoot}><button type="button" className={s.receiptCancel} onClick={()=>setReceiptOpen(false)}>Cancelar</button><button className={s.receiptSubmit} type="submit"><CheckCircle2 size={18}/>Confirmar {money(receiptNow)}</button></footer>
@@ -151,6 +152,6 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
  <div className={s.receiptFormScroll}>{checklistItems.map(item=><div className={s.exitCheckItem} key={item}><strong>{item}</strong><div>{["Confirmado","Atenção","Não testado"].map(option=><button type="button" key={option} className={exitChecks[item]===option?s.exitOptionActive:""} onClick={()=>{setExitChecks(v=>({...v,[item]:option}));setReceiptError("")}}>{option}</button>)}</div></div>)}{receiptError&&<p role="alert" className={s.receiptError}>{receiptError}</p>}</div>
  <footer className={s.receiptDialogFoot}><button type="button" className={s.receiptCancel} onClick={()=>setExitOpen(false)}>Voltar</button><button type="button" className={s.receiptSubmit} onClick={finalizeExit}><ShieldCheck size={17}/>Finalizar e marcar entregue</button></footer>
  </section></div>}
- <div className={s.printOnly}><h2>STORE CENTER — OS #{draft.id}</h2><p>{draft.client} · {draft.phone} · {draft.device}</p><p>{draft.service} · {draft.status} · {money(draft.price)}</p><p>Diagnóstico: {draft.diagnosis||"Não informado"}</p><p>Laudo: {draft.report||"Não informado"}</p></div>
+ <div className={s.printOnly}><h2>TECH’OS — OS #{draft.id}</h2><p>{draft.client} · {draft.phone} · {draft.device}</p><p>{draft.service} · {draft.status} · {money(draft.price)}</p><p>Diagnóstico: {draft.diagnosis||"Não informado"}</p><p>Laudo: {draft.report||"Não informado"}</p></div>
  </Shell>
 }
