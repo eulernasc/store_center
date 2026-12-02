@@ -81,8 +81,9 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
  };
  const finalizeExit=()=>{
    if(draft.status!=="Concluído"&&draft.status!=="Pronto"){setReceiptError("Marque a OS como Concluída na etapa de atendimento antes de entregar o aparelho.");return}
-   if(checklistItems.some(item=>!exitChecks[item])){setReceiptError("Avalie todos os itens da conferência de saída.");return}
-   const nextHistory=[...(draft.history||[]),{when:now(),message:"Aparelho entregue após conferência de saída"}];
+   const checkedCount=checklistItems.filter(item=>["Confirmado","Atenção","Não testado"].includes(exitChecks[item])).length;
+   const checkSummary=checkedCount===0?"sem preenchimento do checklist opcional":checkedCount===checklistItems.length?"com checklist de saída completo":"com checklist de saída parcial ("+checkedCount+"/"+checklistItems.length+")";
+   const nextHistory=[...(draft.history||[]),{when:now(),message:"Aparelho entregue "+checkSummary}];
    onSave({...draft,status:"Entregue",exitChecklist:exitChecks,history:nextHistory});
    setDraft(d=>({...d,status:"Entregue",exitChecklist:exitChecks,history:nextHistory}));
    setExitOpen(false);setReceiptError("");setMsg("Ordem de serviço finalizada e aparelho marcado como entregue.");
@@ -149,8 +150,8 @@ export function OSDossier({order,onClose,onSave,onReceive,products,onUsePart,tem
  </section></div>}
  {exitOpen&&<div className={s.receiptOverlay} onMouseDown={e=>{if(e.target===e.currentTarget)setExitOpen(false)}}>
  <section className={s.receiptDialog} role="dialog" aria-modal="true" aria-label="Conferência de saída">
- <header className={s.receiptDialogHead}><span className={s.receiptHeaderIcon}><ShieldCheck size={22}/></span><div><small>ETAPA FINAL · ENTREGA</small><h3>Conferência de saída</h3><p>Registre o estado do aparelho antes da entrega ao cliente.</p></div><button type="button" className={s.icon} onClick={()=>setExitOpen(false)} aria-label="Fechar"><X size={20}/></button></header>
- <div className={s.receiptFormScroll}>{checklistItems.map(item=><div className={s.exitCheckItem} key={item}><strong>{item}</strong><div>{["Confirmado","Atenção","Não testado"].map(option=><button type="button" key={option} className={exitChecks[item]===option?s.exitOptionActive:""} onClick={()=>{setExitChecks(v=>({...v,[item]:option}));setReceiptError("")}}>{option}</button>)}</div></div>)}{receiptError&&<p role="alert" className={s.receiptError}>{receiptError}</p>}</div>
+ <header className={s.receiptDialogHead}><span className={s.receiptHeaderIcon}><ShieldCheck size={22}/></span><div><small>ETAPA FINAL · ENTREGA</small><h3>Conferência de saída (opcional)</h3><p>Se desejar, registre o estado do aparelho. Você pode finalizar a entrega sem preencher o checklist.</p></div><button type="button" className={s.icon} onClick={()=>setExitOpen(false)} aria-label="Fechar"><X size={20}/></button></header>
+ <div className={s.receiptFormScroll}><details><summary style={{cursor:"pointer",padding:"12px 0",fontWeight:700}}>Preencher checklist de saída (opcional)</summary>{checklistItems.map(item=><div className={s.exitCheckItem} key={item}><strong>{item}</strong><div>{["Confirmado","Atenção","Não testado"].map(option=><button type="button" key={option} className={exitChecks[item]===option?s.exitOptionActive:""} onClick={()=>{setExitChecks(v=>{const next={...v};if(next[item]===option)delete next[item];else next[item]=option;return next});setReceiptError("")}}>{option}</button>)}</div></div>)}</details>{receiptError&&<p role="alert" className={s.receiptError}>{receiptError}</p>}</div>
  <footer className={s.receiptDialogFoot}><button type="button" className={s.receiptCancel} onClick={()=>setExitOpen(false)}>Voltar</button><button type="button" className={s.receiptSubmit} onClick={finalizeExit}><ShieldCheck size={17}/>Finalizar e marcar entregue</button></footer>
  </section></div>}
  <div className={s.printOnly}><h2>TECH’OS — OS #{draft.id}</h2><p>{draft.client} · {draft.phone} · {draft.device}</p><p>{draft.service} · {draft.status} · {money(draft.price)}</p><p>Diagnóstico: {draft.diagnosis||"Não informado"}</p><p>Laudo: {draft.report||"Não informado"}</p></div>
